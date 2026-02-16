@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Clicky Keys</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,600;1,400&display=swap');
+*{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --bg:#1a1a1a;--surface:#242424;--border:#333;
+  --kb-bg:#2b2b2b;--text:#e8e4d8;--muted:#888;
+  --accent:#c8a96e;--green:#6ec89b;--red:#c87e7e;
+}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Mono',monospace;display:flex;flex-direction:column;height:100vh;}
+
+/* TOP BAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 10px 20px;border-bottom:1px solid var(--border);flex-shrink:0;gap:12px;flex-wrap:wrap;}
+.logo{font-family:'Lora',serif;font-size:17px;color:var(--accent);letter-spacing:.02em;white-space:nowrap;}
+.topbar-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+
+/* SHARE MODAL */
+#share-modal{display:none;position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.75);align-items:center;justify-content:center;}
+#share-modal.open{display:flex;}
+.modal-box{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:min(520px,95vw);display:flex;flex-direction:column;gap:14px;}
+.modal-title{font-family:'Lora',serif;color:var(--accent);font-size:15px;}
+.share-url{font-size:11px;color:var(--muted);background:#111;border:1px solid var(--border);border-radius:6px;padding:10px 12px;word-break:break-all;cursor:pointer;transition:border-color .2s;}
+.share-url:hover{border-color:var(--accent);}
+.modal-hint{font-size:10px;color:var(--muted);}
+.modal-actions{display:flex;gap:8px;justify-content:flex-end;}
+
+/* NOTEPAD */
+#notepad-area{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+#notepad{flex:1;background:transparent;border:none;outline:none;resize:none;font-family:'Lora',serif;font-size:16px;line-height:1.8;color:var(--text);padding:24px 28px;caret-color:var(--accent);overflow-y:auto;}
+#notepad::placeholder{color:#444;font-style:italic;}
+#notepad::-webkit-scrollbar{width:4px;}
+#notepad::-webkit-scrollbar-thumb{background:#333;border-radius:2px;}
+.statusbar{display:flex;align-items:center;justify-content:space-between;padding:5px 18px;border-top:1px solid #2a2a2a;font-size:10px;color:var(--muted);flex-shrink:0;}
+
+.divider{height:1px;background:var(--border);flex-shrink:0;}
+
+/* KEYBOARD SECTION */
+.kb-section{flex-shrink:0;display:flex;flex-direction:column;align-items:center;padding:8px 10px 12px;gap:4px;}
+
+/* PREVIEW */
+#preview-area{height:28px;display:flex;align-items:center;justify-content:center;position:relative;}
+#preview-char{font-family:'IBM Plex Mono',monospace;font-size:16px;font-weight:700;color:var(--accent);opacity:0;transform:scale(0.5) translateY(4px);filter:blur(6px);transition:opacity .06s,transform .12s cubic-bezier(.34,1.56,.64,1),filter .06s;position:absolute;pointer-events:none;}
+#preview-char.show{opacity:.9;transform:scale(1) translateY(0);filter:blur(0);}
+
+/* KEYBOARD */
+.keyboard-wrap{transform-origin:top center;zoom:.7;}
+@media(min-width:540px){.keyboard-wrap{zoom:.82;}}
+@media(min-width:700px){.keyboard-wrap{zoom:.96;}}
+@media(min-width:900px){.keyboard-wrap{zoom:1.08;}}
+@media(min-width:1200px){.keyboard-wrap{zoom:1.18;}}
+
+.keyboard-body{background:#272727;border-radius:14px;padding:5px;box-shadow:0 0 0 1px #181818,0 4px 24px rgba(0,0,0,.7),0 1px 2px rgba(0,0,0,.5);width:fit-content;}
+.kb-row{display:flex;gap:2px;margin-bottom:2px;align-items:flex-end;}
+.kb-row:last-child{margin-bottom:0;}
+.key-wrap{border-radius:4px;padding:.5px;background:transparent;}
+
+.key-btn{
+  display:flex;height:24px;width:24px;cursor:pointer;
+  align-items:center;justify-content:center;border-radius:4px;
+  background:linear-gradient(160deg,#484848 0%,#363636 100%);
+  box-shadow:0 0 0 1px #1e1e1e,0 2px 0 0 #161616,0 1px 0 0 #5a5a5a inset,0 -1px 0 0 #282828 inset;
+  border:none;transition:transform .06s,box-shadow .06s,background .06s;
+  user-select:none;-webkit-user-select:none;font-family:'IBM Plex Mono',monospace;outline:none;
+}
+.key-btn:hover{background:linear-gradient(160deg,#545454 0%,#404040 100%);}
+.key-btn:active,.key-btn.pressed{
+  transform:translateY(1px);
+  background:linear-gradient(160deg,#2e2e2e 0%,#282828 100%);
+  box-shadow:0 0 0 1px #101010,0 1px 0 0 #161616,0 0 0 0 #2a2a2a inset;
+}
+.key-inner{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:5px;color:#c0c0c0;width:100%;height:100%;line-height:1.2;gap:1px;}
+.ki-se{align-items:flex-start;justify-content:flex-end;padding:0 0 2px 3px;}
+.ki-ee{align-items:flex-end;justify-content:flex-end;padding:0 3px 2px 0;}
+.ki-sb{align-items:flex-start;justify-content:space-between;padding:3px;}
+.ki-cb{align-items:center;justify-content:space-between;padding:2px;}
+
+/* widths */
+.kw-10{width:40px!important;}
+.kw-28{width:28px!important;}
+.kw-285{width:28.5px!important;}
+.kw-32{width:32px!important;}
+.kw-365{width:36.5px!important;}
+.kw-sp{width:131px!important;}
+.kh-3{height:12px!important;}
+
+/* corner radii */
+.r-tl{border-radius:10px 4px 4px 4px!important;}
+.r-tr{border-radius:4px 10px 4px 4px!important;}
+.r-bl{border-radius:4px 4px 4px 10px!important;}
+.r-br{border-radius:4px 4px 10px 4px!important;}
+
+.arrow-cluster{display:flex;height:24px;align-items:center;justify-content:flex-end;border-radius:4px;padding:.5px;}
+.arrow-half{display:flex;flex-direction:column;}
+
+/* touch ID circle */
+.touch-c{height:16px;width:16px;border-radius:50%;background:linear-gradient(to bottom,#383838,#484848,#383838);padding:1px;}
+.touch-ci{height:100%;width:100%;border-radius:50%;background:#2e2e2e;}
+
+/* BUTTONS */
+.btn{font-family:'IBM Plex Mono',monospace;font-size:11px;padding:6px 14px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .15s;white-space:nowrap;}
+.btn:hover{border-color:var(--accent);color:var(--accent);}
+.btn.primary{background:var(--accent);color:#1a1a1a;border-color:var(--accent);font-weight:700;}
+.btn.primary:hover{background:#d4b578;}
+.btn.success{background:var(--green);color:#1a1a1a;border-color:var(--green);font-weight:700;}
+
+svg.ic{display:block;flex-shrink:0;}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">⌨ Clicky Keys</div>
+  <div class="topbar-right">
+    <button class="btn" id="clear-btn">clear</button>
+    <button class="btn primary" id="share-btn">share note →</button>
+  </div>
+</div>
+
+<!-- NOTEPAD -->
+<div id="notepad-area">
+  <textarea id="notepad" placeholder="start typing… your words appear here. share with anyone via a link."></textarea>
+  <div class="statusbar">
+    <span id="word-count">0 words</span>
+    <span id="char-count">0 chars</span>
+  </div>
+</div>
+
+<div class="divider"></div>
+
+<!-- KEYBOARD -->
+<div class="kb-section">
+  <div id="preview-area"><div id="preview-char"></div></div>
+
+  <div class="keyboard-wrap">
+    <div class="keyboard-body" id="keyboard">
+
+      <!-- Row 1: Function -->
+      <div class="kb-row">
+        <div class="key-wrap r-tl"><button class="key-btn kw-10 r-tl" data-key="Escape"><div class="key-inner ki-se"><span>esc</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F1"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v1m0 16v1M4.22 4.22l.7.7m12.16 12.16.7.7M3 12h1m16 0h1M4.92 19.08l.7-.7M18.36 5.64l.7-.7"/><circle cx="12" cy="12" r="4"/></svg><span>F1</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F2"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v1m0 16v1M4.22 4.22l.7.7m12.16 12.16.7.7M3 12h1m16 0h1M4.92 19.08l.7-.7M18.36 5.64l.7-.7"/><circle cx="12" cy="12" r="5.5"/></svg><span>F2</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F3"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg><span>F3</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F4"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg><span>F4</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F5"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg><span>F5</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F6"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>F6</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F7"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="currentColor"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" x2="5" y1="19" y2="5" stroke="currentColor" stroke-width="2"/></svg><span>F7</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F8"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" x2="19" y1="5" y2="19" stroke="currentColor" stroke-width="2"/></svg><span>F8</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F9"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 4 15 12 5 20 5 4"/><polygon points="12 4 22 12 12 20 12 4"/></svg><span>F9</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F10"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" x2="17" y1="9" y2="15"/><line x1="17" x2="23" y1="9" y2="15"/></svg><span>F10</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F11"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg><span>F11</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="F12"><div class="key-inner ki-cb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>F12</span></div></button></div>
+        <div class="key-wrap r-tr"><button class="key-btn r-tr"><div class="key-inner"><div class="touch-c"><div class="touch-ci"></div></div></div></button></div>
+      </div>
+
+      <!-- Row 2: Numbers -->
+      <div class="kb-row">
+        <div class="key-wrap"><button class="key-btn" data-key="Backquote"><div class="key-inner"><span>~</span><span>`</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit1"><div class="key-inner"><span>!</span><span>1</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit2"><div class="key-inner"><span>@</span><span>2</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit3"><div class="key-inner"><span>#</span><span>3</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit4"><div class="key-inner"><span>$</span><span>4</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit5"><div class="key-inner"><span>%</span><span>5</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit6"><div class="key-inner"><span>^</span><span>6</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit7"><div class="key-inner"><span>&amp;</span><span>7</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit8"><div class="key-inner"><span>*</span><span>8</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit9"><div class="key-inner"><span>(</span><span>9</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Digit0"><div class="key-inner"><span>)</span><span>0</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Minus"><div class="key-inner"><span>—</span><span>_</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Equal"><div class="key-inner"><span>+</span><span>=</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn kw-10" data-key="Backspace"><div class="key-inner ki-ee"><span>delete</span></div></button></div>
+      </div>
+
+      <!-- Row 3: QWERTY -->
+      <div class="kb-row">
+        <div class="key-wrap"><button class="key-btn kw-10" data-key="Tab"><div class="key-inner ki-se"><span>tab</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyQ"><div class="key-inner">Q</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyW"><div class="key-inner">W</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyE"><div class="key-inner">E</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyR"><div class="key-inner">R</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyT"><div class="key-inner">T</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyY"><div class="key-inner">Y</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyU"><div class="key-inner">U</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyI"><div class="key-inner">I</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyO"><div class="key-inner">O</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyP"><div class="key-inner">P</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="BracketLeft"><div class="key-inner"><span>{</span><span>[</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="BracketRight"><div class="key-inner"><span>}</span><span>]</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Backslash"><div class="key-inner"><span>|</span><span>\</span></div></button></div>
+      </div>
+
+      <!-- Row 4: Home -->
+      <div class="kb-row">
+        <div class="key-wrap"><button class="key-btn kw-28" data-key="CapsLock"><div class="key-inner ki-se"><span>caps lock</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyA"><div class="key-inner">A</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyS"><div class="key-inner">S</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyD"><div class="key-inner">D</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyF"><div class="key-inner">F</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyG"><div class="key-inner">G</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyH"><div class="key-inner">H</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyJ"><div class="key-inner">J</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyK"><div class="key-inner">K</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyL"><div class="key-inner">L</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Semicolon"><div class="key-inner"><span>:</span><span>;</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Quote"><div class="key-inner"><span>"</span><span>'</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn kw-285" data-key="Enter"><div class="key-inner ki-ee"><span>return</span></div></button></div>
+      </div>
+
+      <!-- Row 5: Shift row -->
+      <div class="kb-row">
+        <div class="key-wrap"><button class="key-btn kw-365" data-key="ShiftLeft"><div class="key-inner ki-se"><span>shift</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyZ"><div class="key-inner">Z</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyX"><div class="key-inner">X</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyC"><div class="key-inner">C</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyV"><div class="key-inner">V</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyB"><div class="key-inner">B</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyN"><div class="key-inner">N</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="KeyM"><div class="key-inner">M</div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Comma"><div class="key-inner"><span>&lt;</span><span>,</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Period"><div class="key-inner"><span>&gt;</span><span>.</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="Slash"><div class="key-inner"><span>?</span><span>/</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn kw-365" data-key="ShiftRight"><div class="key-inner ki-ee"><span>shift</span></div></button></div>
+      </div>
+
+      <!-- Row 6: Modifiers -->
+      <div class="kb-row" style="align-items:flex-end">
+        <div class="key-wrap r-bl"><button class="key-btn r-bl" data-key="Fn"><div class="key-inner ki-sb"><span>fn</span><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="ControlLeft"><div class="key-inner ki-sb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg><span>control</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="AltLeft"><div class="key-inner ki-sb"><svg class="ic" width="6" height="6" viewBox="0 0 32 32" fill="none"><rect stroke="currentColor" stroke-width="2" x="18" y="5" width="10" height="2"/><polygon stroke="currentColor" stroke-width="2" points="10.6,5 4,5 4,7 9.4,7 18.4,27 28,27 28,25 19.6,25"/></svg><span>option</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn kw-32" data-key="MetaLeft"><div class="key-inner ki-sb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg><span>command</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn kw-sp" data-key="Space"></button></div>
+        <div class="key-wrap"><button class="key-btn kw-32" data-key="MetaRight"><div class="key-inner ki-sb"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 3a3 3 0 0 0-3 3v12a3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3H6a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3V6a3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3h12a3 3 0 0 0 3-3 3 3 0 0 0-3-3z"/></svg><span>command</span></div></button></div>
+        <div class="key-wrap"><button class="key-btn" data-key="AltRight"><div class="key-inner ki-sb"><svg class="ic" width="6" height="6" viewBox="0 0 32 32" fill="none"><rect stroke="currentColor" stroke-width="2" x="18" y="5" width="10" height="2"/><polygon stroke="currentColor" stroke-width="2" points="10.6,5 4,5 4,7 9.4,7 18.4,27 28,27 28,25 19.6,25"/></svg><span>option</span></div></button></div>
+        <!-- Arrows -->
+        <div class="arrow-cluster">
+          <div class="key-wrap"><button class="key-btn" data-key="ArrowLeft" style="width:24px;height:24px;"><div class="key-inner"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="currentColor"><polygon points="15 18 9 12 15 6"/></svg></div></button></div>
+          <div class="arrow-half">
+            <div class="key-wrap"><button class="key-btn kh-3" data-key="ArrowUp" style="width:24px;"><div class="key-inner"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 8 18 14 6 14"/></svg></div></button></div>
+            <div class="key-wrap"><button class="key-btn kh-3" data-key="ArrowDown" style="width:24px;"><div class="key-inner"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="currentColor"><polygon points="12 16 6 10 18 10"/></svg></div></button></div>
+          </div>
+          <div class="key-wrap r-br"><button class="key-btn r-br" data-key="ArrowRight" style="width:24px;height:24px;"><div class="key-inner"><svg class="ic" width="6" height="6" viewBox="0 0 24 24" fill="currentColor"><polygon points="9 18 15 12 9 6"/></svg></div></button></div>
+        </div>
+      </div>
+
+    </div><!-- /keyboard-body -->
+  </div><!-- /keyboard-wrap -->
+</div><!-- /kb-section -->
+
+<!-- SHARE MODAL -->
+<div id="share-modal">
+  <div class="modal-box">
+    <div class="modal-title">🔗 Share your note</div>
+    <p style="font-size:11px;color:#888;">Your note is encoded right in the URL — no server, no account. Anyone with this link can read it.</p>
+    <div class="share-url" id="share-url-text" title="Click to copy">…generating…</div>
+    <div class="modal-hint">👆 Click the link above, or use the button below to copy.</div>
+    <div class="modal-actions">
+      <button class="btn" id="modal-close">close</button>
+      <button class="btn primary" id="modal-copy">copy link</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════
+//  SYNTHESIZED KEYBOARD SOUNDS — 100% Web Audio API
+//  No external file needed. Works in any browser.
+// ══════════════════════════════════════════════════════
+let _actx = null;
+function getCtx() {
+  if (!_actx) _actx = new (window.AudioContext || window.webkitAudioContext)();
+  if (_actx.state === 'suspended') _actx.resume();
+  return _actx;
+}
+
+// Key categories control the sound character
+const KEY_CATS = {
+  space:     ['Space'],
+  enter:     ['Enter'],
+  backspace: ['Backspace'],
+  shift:     ['ShiftLeft','ShiftRight'],
+  mod:       ['ControlLeft','ControlRight','AltLeft','AltRight','MetaLeft','MetaRight','Fn'],
+  fn:        ['Escape','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12'],
+  nav:       ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','CapsLock','Tab'],
+};
+function keyCategory(code) {
+  for (const [cat, keys] of Object.entries(KEY_CATS)) if (keys.includes(code)) return cat;
+  return 'alpha';
+}
+
+// Tuned profiles per key type
+// freq = highpass cutoff of click transient
+// bodyFreq = noise bandpass center (the "thock")
+// decay = envelope length
+// gain = overall volume
+const PROFILES = {
+  alpha:     { freq:3800, bodyFreq:1400, decay:.055, gain:.42, pitch:110 },
+  space:     { freq:1600, bodyFreq: 700, decay:.11,  gain:.55, pitch: 75 },
+  enter:     { freq:2800, bodyFreq:1100, decay:.08,  gain:.48, pitch: 90 },
+  backspace: { freq:3200, bodyFreq:1200, decay:.065, gain:.44, pitch:100 },
+  shift:     { freq:2000, bodyFreq: 900, decay:.09,  gain:.40, pitch: 80 },
+  mod:       { freq:2600, bodyFreq:1000, decay:.075, gain:.38, pitch: 85 },
+  fn:        { freq:4500, bodyFreq:1600, decay:.042, gain:.32, pitch:130 },
+  nav:       { freq:3000, bodyFreq:1300, decay:.06,  gain:.40, pitch:105 },
+};
+
+function rnd(v, spread) { return v + (Math.random()-.5)*spread; }
+
+function playDown(code) {
+  const ctx = getCtx();
+  const now = ctx.currentTime;
+  const cat = keyCategory(code);
+  const p = PROFILES[cat];
+
+  // ── 1. Click transient (high-freq noise burst) ──
+  const clickLen = Math.floor(ctx.sampleRate * 0.022);
+  const clickBuf = ctx.createBuffer(1, clickLen, ctx.sampleRate);
+  const cd = clickBuf.getChannelData(0);
+  for (let i=0;i<clickLen;i++) cd[i]=Math.random()*2-1;
+
+  const clickSrc = ctx.createBufferSource();
+  clickSrc.buffer = clickBuf;
+  const clickHp = ctx.createBiquadFilter();
+  clickHp.type = 'highpass';
+  clickHp.frequency.value = rnd(p.freq, p.freq*0.15);
+  clickHp.Q.value = 0.7;
+  const clickG = ctx.createGain();
+  clickG.gain.setValueAtTime(p.gain * 0.9, now);
+  clickG.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+  clickSrc.connect(clickHp); clickHp.connect(clickG); clickG.connect(ctx.destination);
+  clickSrc.start(now); clickSrc.stop(now + 0.025);
+
+  // ── 2. Body noise (the "thock") ──
+  const bodyLen = Math.floor(ctx.sampleRate * 0.18);
+  const bodyBuf = ctx.createBuffer(1, bodyLen, ctx.sampleRate);
+  const bd = bodyBuf.getChannelData(0);
+  for (let i=0;i<bodyLen;i++) bd[i]=Math.random()*2-1;
+
+  const bodySrc = ctx.createBufferSource();
+  bodySrc.buffer = bodyBuf;
+  const bodyBp = ctx.createBiquadFilter();
+  bodyBp.type = 'bandpass';
+  bodyBp.frequency.value = rnd(p.bodyFreq, p.bodyFreq*0.1);
+  bodyBp.Q.value = rnd(1.2, 0.3);
+  const bodyLp = ctx.createBiquadFilter();
+  bodyLp.type = 'lowpass';
+  bodyLp.frequency.value = rnd(p.bodyFreq * 2.2, 200);
+  const bodyG = ctx.createGain();
+  bodyG.gain.setValueAtTime(p.gain * 0.55, now);
+  bodyG.gain.exponentialRampToValueAtTime(0.001, now + p.decay * 2.2);
+  bodySrc.connect(bodyBp); bodyBp.connect(bodyLp); bodyLp.connect(bodyG); bodyG.connect(ctx.destination);
+  bodySrc.start(now); bodySrc.stop(now + p.decay * 2.5);
+
+  // ── 3. Low thump (physical impact) ──
+  const osc = ctx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(rnd(p.pitch, 20), now);
+  osc.frequency.exponentialRampToValueAtTime(rnd(p.pitch * 0.5, 8), now + p.decay * 0.8);
+  const oscG = ctx.createGain();
+  oscG.gain.setValueAtTime(p.gain * 0.22, now);
+  oscG.gain.exponentialRampToValueAtTime(0.001, now + p.decay * 1.2);
+  osc.connect(oscG); oscG.connect(ctx.destination);
+  osc.start(now); osc.stop(now + p.decay * 1.5);
+}
+
+function playUp(code) {
+  const ctx = getCtx();
+  const now = ctx.currentTime;
+  const cat = keyCategory(code);
+  const p = PROFILES[cat];
+
+  // Lighter, shorter release click
+  const upLen = Math.floor(ctx.sampleRate * 0.03);
+  const upBuf = ctx.createBuffer(1, upLen, ctx.sampleRate);
+  const ud = upBuf.getChannelData(0);
+  for (let i=0;i<upLen;i++) ud[i]=Math.random()*2-1;
+
+  const src = ctx.createBufferSource();
+  src.buffer = upBuf;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = rnd(p.freq * 1.15, p.freq*0.1);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(p.gain * 0.28, now);
+  g.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+  src.connect(hp); hp.connect(g); g.connect(ctx.destination);
+  src.start(now); src.stop(now + 0.035);
+}
+
+
+// ══════════════════════════════════════════════════════
+//  KEY LABEL → DISPLAY
+// ══════════════════════════════════════════════════════
+const LABELS = {
+  Escape:'esc',Backspace:'⌫',Tab:'↹',Enter:'↵',
+  ShiftLeft:'⇧',ShiftRight:'⇧',ControlLeft:'ctrl',ControlRight:'ctrl',
+  AltLeft:'⌥',AltRight:'⌥',MetaLeft:'⌘',MetaRight:'⌘',
+  Space:'␣',CapsLock:'⇪',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',
+  Backquote:'`',Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',
+  Backslash:'\\',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',
+};
+function getLabel(code) {
+  if (LABELS[code]) return LABELS[code];
+  if (code.startsWith('Key')) return code.slice(3);
+  if (code.startsWith('Digit')) return code.slice(5);
+  return code;
+}
+
+
+// ══════════════════════════════════════════════════════
+//  PREVIEW ANIMATION
+// ══════════════════════════════════════════════════════
+const prevEl = document.getElementById('preview-char');
+let prevTimer = null;
+function showPreview(code) {
+  if (code === 'Space') { prevEl.classList.remove('show'); return; }
+  prevEl.textContent = getLabel(code);
+  prevEl.classList.remove('show');
+  void prevEl.offsetWidth; // reflow trick to restart animation
+  prevEl.classList.add('show');
+  clearTimeout(prevTimer);
+  prevTimer = setTimeout(() => prevEl.classList.remove('show'), 700);
+}
+
+
+// ══════════════════════════════════════════════════════
+//  KEY STATE MACHINE
+// ══════════════════════════════════════════════════════
+const pressed = new Set();
+
+function pressKey(code, btn) {
+  if (pressed.has(code)) return;
+  pressed.add(code);
+  btn?.classList.add('pressed');
+  playDown(code);
+  showPreview(code);
+}
+function releaseKey(code, btn) {
+  if (!pressed.has(code)) return;
+  pressed.delete(code);
+  btn?.classList.remove('pressed');
+  playUp(code);
+}
+
+
+// ══════════════════════════════════════════════════════
+//  MOUSE + TOUCH EVENTS ON KEYS
+// ══════════════════════════════════════════════════════
+document.querySelectorAll('.key-btn[data-key]').forEach(btn => {
+  const code = btn.dataset.key;
+  btn.addEventListener('mousedown',  e => { e.preventDefault(); pressKey(code, btn); });
+  btn.addEventListener('mouseup',    () => releaseKey(code, btn));
+  btn.addEventListener('mouseleave', () => { if (pressed.has(code)) releaseKey(code, btn); });
+  btn.addEventListener('touchstart', e => { e.preventDefault(); pressKey(code, btn); }, {passive:false});
+  btn.addEventListener('touchend',   e => { e.preventDefault(); releaseKey(code, btn); });
+  btn.addEventListener('touchcancel',() => releaseKey(code, btn));
+});
+
+
+// ══════════════════════════════════════════════════════
+//  PHYSICAL KEYBOARD
+// ══════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  pressKey(e.code, document.querySelector(`.key-btn[data-key="${e.code}"]`));
+});
+document.addEventListener('keyup', e => {
+  releaseKey(e.code, document.querySelector(`.key-btn[data-key="${e.code}"]`));
+});
+
+
+// ══════════════════════════════════════════════════════
+//  NOTEPAD + STATS
+// ══════════════════════════════════════════════════════
+const notepad  = document.getElementById('notepad');
+const wordSpan = document.getElementById('word-count');
+const charSpan = document.getElementById('char-count');
+
+function updateStats() {
+  const t = notepad.value;
+  const w = t.trim() === '' ? 0 : t.trim().split(/\s+/).length;
+  wordSpan.textContent = w + (w===1?' word':' words');
+  charSpan.textContent = t.length + (t.length===1?' char':' chars');
+}
+notepad.addEventListener('input', updateStats);
+updateStats();
+
+document.getElementById('clear-btn').addEventListener('click', () => {
+  if (!notepad.value.trim() || confirm('Clear all text?')) {
+    notepad.value = ''; updateStats(); notepad.focus();
+  }
+});
+
+
+// ══════════════════════════════════════════════════════
+//  SHARE LINK — note encoded in URL hash, no server!
+// ══════════════════════════════════════════════════════
+const modal     = document.getElementById('share-modal');
+const urlText   = document.getElementById('share-url-text');
+const copyBtn   = document.getElementById('modal-copy');
+const closeBtn  = document.getElementById('modal-close');
+
+function encode(text) {
+  return btoa(unescape(encodeURIComponent(text)));
+}
+function decode(s) {
+  try { return decodeURIComponent(escape(atob(s))); } catch { return ''; }
+}
+function makeURL() {
+  return location.href.split('#')[0] + '#note=' + encode(notepad.value);
+}
+
+document.getElementById('share-btn').addEventListener('click', () => {
+  urlText.textContent = makeURL();
+  modal.classList.add('open');
+});
+
+closeBtn.addEventListener('click', () => modal.classList.remove('open'));
+modal.addEventListener('click', e => { if (e.target===modal) modal.classList.remove('open'); });
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const ta = document.createElement('textarea');
+    Object.assign(ta.style, {position:'fixed',opacity:'0'});
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy'); document.body.removeChild(ta); return ok;
+  }
+}
+
+async function flashCopied(btn, originalText) {
+  const ok = await copyText(urlText.textContent);
+  if (ok) {
+    const was = btn.className;
+    btn.textContent = '✓ copied!';
+    btn.className = 'btn success';
+    setTimeout(() => { btn.textContent = originalText; btn.className = was; }, 2000);
+  }
+}
+
+copyBtn.addEventListener('click', () => flashCopied(copyBtn, 'copy link'));
+urlText.addEventListener('click', async () => {
+  const orig = urlText.textContent;
+  await copyText(orig);
+  urlText.textContent = '✓ copied to clipboard!';
+  setTimeout(() => { urlText.textContent = orig; }, 1800);
+});
+
+
+// ══════════════════════════════════════════════════════
+//  LOAD NOTE FROM URL on page open
+// ══════════════════════════════════════════════════════
+(function() {
+  const h = location.hash;
+  if (h.startsWith('#note=')) {
+    const text = decode(h.slice(6));
+    if (text) { notepad.value = text; updateStats(); }
+  }
+})();
+</script>
+</body>
+</html>
